@@ -1,0 +1,14 @@
+Feature,Correlation with CKD (r)
+Hypertension,0.6
+Diabetes mellitus,0.55
+Blood glucose random (mg/dL),0.41
+Appetite,0.39
+Blood urea (mg/dL),0.39
+Pedal edema,0.37
+Serum creatinine (mg/dL),0.35
+Anemia,0.31
+Blood pressure (mm Hg),0.28
+Pus cell clumps,0.27
+Coronary artery disease,0.25
+Age (years),0.23
+Bacteria,0.18
