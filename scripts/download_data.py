@@ -1,27 +1,43 @@
+"""Download the UCI Chronic Kidney Disease data set and save it unchanged.
 
-
-"""Download the UCI Chronic Kidney Disease dataset and save it unchanged.
+Joins the features and the target into one table and writes it as a CSV.
 
 Usage (from the repo root):
-    uv run python scripts/download_data.py
-    
+    uv run python scripts/download_data.py \
+        --uci-id 336 \
+        --write-to data/raw/ckd_raw.csv
 """
+
 from pathlib import Path
 
+import click
 import pandas as pd
 from ucimlrepo import fetch_ucirepo
 
-UCI_ID = 336  # Chronic Kidney Disease
-OUT_PATH = Path("data/raw/ckd_raw.csv")
 
+@click.command()
+@click.option(
+    "--uci-id",
+    type=int,
+    default=336,
+    show_default=True,
+    help="ID of the data set in the UCI Machine Learning Repository "
+    "(336 is Chronic Kidney Disease).",
+)
+@click.option(
+    "--write-to",
+    type=str,
+    required=True,
+    help="Path to save the raw data to (.csv).",
+)
+def main(uci_id, write_to):
+    """Download a UCI data set and save its features and target as one CSV."""
+    dataset = fetch_ucirepo(id=uci_id)
+    raw = pd.concat([dataset.data.features, dataset.data.targets], axis=1)
 
-def main():
-    ckd = fetch_ucirepo(id=UCI_ID)
-    ckd_raw = pd.concat([ckd.data.features, ckd.data.targets], axis=1)
-
-    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    ckd_raw.to_csv(OUT_PATH, index=False)
-    print(f"Saved {ckd_raw.shape[0]} rows x {ckd_raw.shape[1]} columns to {OUT_PATH}")
+    Path(write_to).parent.mkdir(parents=True, exist_ok=True)
+    raw.to_csv(write_to, index=False)
+    click.echo(f"Saved {raw.shape[0]} rows x {raw.shape[1]} columns to {write_to}")
 
 
 if __name__ == "__main__":
