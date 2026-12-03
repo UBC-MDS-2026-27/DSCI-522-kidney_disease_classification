@@ -66,7 +66,7 @@ below uses the training set only; the test set is set aside for the final evalua
 
 Many features had missing values (Figure 1). We excluded any feature missing in more than 10% of training patients. This removed 11 of the 24 features.
 
-![Figure 1: Percentage of missing values for each feature in the training set. Features past the dashed line (over 10% missing, in red) were dropped.](../results/figures/missing_values.png)
+![**Figure 1.** Percentage of missing values for each feature in the training set. Features past the dashed line (over 10% missing, in red) were dropped.](../results/figures/missing_values.png)
 
 Next, we ranked the remaining features by how strongly they relate to CKD. We calculated the Pearson correlation 
 between each feature and the diagnosis using every training patient with a value for that feature (Table 1). 
@@ -96,30 +96,16 @@ We examined the correlations between features to avoid selecting features that c
 Working down the ranking in Table 1, we added a feature only if it did not correlate with any already selected feature more strongly than 0.7 (in absolute value).
 None of the top-ranked features exceeded this threshold. The four selected features are therefore hypertension, diabetes mellitus, random blood glucose and appetite.
 
-
-
-**Figure 2.** Pearson correlations between the 13 kept features and CKD diagnosis in the training set. 
-Red indicates a positive correlation and blue a negative one.
-
-```{python}
-selected = []
-for feature in strength.index:
-    if all(abs(X_train[feature].corr(X_train[c])) < 0.7 for c in selected):
-        selected.append(feature)
-    if len(selected) == 4:
-        break
-
-Path("../data/processed").mkdir(parents=True, exist_ok=True)
-cols = selected + ["class"]
-train_df[cols].to_csv("../data/processed/ckd_train.csv", index=False)
-test_df[cols].to_csv("../data/processed/ckd_test.csv", index=False)
-```
+![**Figure 2.** Pearson correlations between the 13 kept features and CKD diagnosis in the training set. Red indicates a positive correlation and blue a negative one.](../results/figures/feature_correlation_heatmap.png)
 
 The training and test sets using only the four selected features and the diagnosis were saved to `data/processed/` for model fitting.
 
 ### Preprocessing
 
-We coded the diagnosis as 1 for CKD and 0 for not CKD. The three features with two categories (hypertension, diabetes mellitus and appetite) were imputed with their most frequent value and then one-hot encoded into a single binary column each. The one numeric feature, random blood glucose, was imputed with its median and then standardized. All imputation and scaling steps are part of the model pipeline, so they are learned from the training data only.
+We coded the diagnosis as 1 for CKD and 0 for not CKD. The three features with two categories 
+(hypertension, diabetes mellitus and appetite) were imputed with their most frequent value and then one-hot 
+encoded into a single binary column each. The one numeric feature, random blood glucose, was imputed with its median 
+and then standardized. All imputation and scaling steps are part of the model pipeline, so they are learned from the training data only.
 
 ```{python}
 from sklearn.impute import SimpleImputer
@@ -190,31 +176,7 @@ grid_search.fit(X_train, y_train)
 best_C = grid_search.best_params_['logisticregression__C']
 ```
 
-```{python}
-def plot_train_cv(param_vals, train_scores, val_scores, xlabel, ylabel="F2 Score"):
-    df = pd.DataFrame({
-        "param": list(param_vals) * 2,
-        "score": list(train_scores) + list(val_scores),
-        "split": ["train"] * len(param_vals) + ["valid"] * len(param_vals),
-    })
-
-    return alt.Chart(df).mark_line(point=True).encode(
-        x=alt.X("param:Q", scale=alt.Scale(type="log"), title=xlabel),
-        y=alt.Y("score:Q", scale=alt.Scale(zero=False), title=ylabel),
-        color=alt.Color("split:N", title=None),
-        tooltip=["param", "split", alt.Tooltip("score:Q", format=".3f")],
-    )
-
-cv_results = grid_search.cv_results_
-plot_train_cv(
-    cv_results['param_logisticregression__C'],
-    cv_results['mean_train_score'],
-    cv_results['mean_test_score'],
-    xlabel='C'
-)
-```
-
-**Figure 3.** Mean F2 score on the training folds and validation folds of 5-fold cross-validation, for each value of the regularization strength C.
+![**Figure 3.** Mean F2 score on the training folds and validation folds of 5-fold cross-validation, for each value of the regularization strength C.](../results/figures/cv_f2_scores.png)
 
 ```{python}
 lr_pipe.set_params(logisticregression__C=0.01)
@@ -276,8 +238,8 @@ baseline = alt.Chart(pd.DataFrame({"y": [y_train.mean()]})).mark_rule(
     width=400, height=300,
 )
 ```
+![**Figure 4.** Precision-recall curve from out-of-fold predictions on the training set. The red point marks the chosen decision threshold, and the dashed grey line shows the proportion of training patients with CKD.](../results/figures/precision_recall_curve.png)
 
-**Figure 4.** Precision-recall curve from out-of-fold predictions on the training set. The red point marks the chosen decision threshold, and the dashed grey line shows the proportion of training patients with CKD.
 
 Finally, we fit the logistic regression model with C = 1 on the full training set, using the chosen decision threshold of 0.29.
 
@@ -334,8 +296,7 @@ ax.set_ylabel("True diagnosis")
 plt.tight_layout()
 plt.show()
 ```
-
-**Figure 5.** Confusion matrix of the final model's predictions on the test set. Rows show the true diagnosis and columns show the diagnosis predicted by the model.
+![**Figure 5.** Confusion matrix of the final model's predictions on the test set. Rows show the true diagnosis and columns show the diagnosis predicted by the model.](../results/figures/confusion_matrix.png)
 
 We evaluated the final model on the `{python} n_test` patients in the test set, which were not used at any point during feature selection or model training. The model achieved a recall of `{python} f"{rec:.2f}"`, a precision of `{python} f"{prec:.2f}"`, an F1 score of `{python} f"{f1:.2f}"`, an F2 score of `{python} f"{f2:.2f}"`, and an overall accuracy of `{python} f"{acc:.2f}"` (Table 2). Of the `{python} n_ckd_test` test patients with CKD, the model correctly identified `{python} tp` and missed `{python} fn` (Figure 5). These false negatives are the most harmful type of error in our context, because these patients could miss the follow-up testing and treatment they need. The model was much less accurate for patients without CKD: it predicted CKD for `{python} fp` of the `{python} n_notckd_test` patients without the disease (false positives), and correctly classified only `{python} tn` of them. This trade-off is expected, because we chose a low decision threshold to catch as many CKD patients as possible.
 
