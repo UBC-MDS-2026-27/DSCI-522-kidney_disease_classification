@@ -43,16 +43,7 @@ The target variable we want to predict is the diagnosis of each patient: either 
 
 ```{python}
 #| warning: false
-import subprocess
-import sys
-from pathlib import Path
-
-import altair as alt
-alt.renderers.enable("png")
-import matplotlib.pyplot as plt
 import pandas as pd
-import seaborn as sns
-from sklearn.model_selection import train_test_split
 ```
 
 ### Data
@@ -61,21 +52,8 @@ We downloaded the data from the UCI Machine Learning Repository (Rubini, Soundar
 using a script (`scripts/download_data.py`) that saves it as-is to `data/raw/`. The report runs this script when it renders, 
 so all results come straight from the original source.
 
-```{python}
-subprocess.run(
-    [sys.executable, "scripts/download_data.py"],
-    cwd="..", check=True, capture_output=True,
-)
-ckd = pd.read_csv("../data/raw/ckd_raw.csv")
-```
-
 Two text columns contained stray tab characters: one diabetes value was recorded as a tab followed by "no" and two 
 diagnoses were recorded as "ckd" followed by a tab. We removed leading and trailing whitespace from every text column.
-
-```{python}
-text_cols = ckd.select_dtypes(exclude="number").columns
-ckd[text_cols] = ckd[text_cols].apply(lambda s: s.str.strip())
-```
 
 ### Train/test split
 
@@ -83,52 +61,12 @@ We split the data into a training set (75%, 300 patients) and a test set (25%, 1
 diagnosis so both sets keep the original proportion of patients with CKD (62.5%). All exploratory analysis and feature selection 
 below uses the training set only; the test set is set aside for the final evaluation of the model.
 
-```{python}
-train_df, test_df = train_test_split(
-    ckd, test_size=0.25, random_state=522, stratify=ckd["class"]
-)
-
-labels = {
-    "age": "Age (years)", "bp": "Blood pressure (mm Hg)",
-    "sg": "Specific gravity", "al": "Albumin (0-5)", "su": "Sugar (0-5)",
-    "rbc": "Red blood cells", "pc": "Pus cells", "pcc": "Pus cell clumps",
-    "ba": "Bacteria", "bgr": "Blood glucose random (mg/dL)",
-    "bu": "Blood urea (mg/dL)", "sc": "Serum creatinine (mg/dL)",
-    "sod": "Sodium (mEq/L)", "pot": "Potassium (mEq/L)",
-    "hemo": "Hemoglobin (g/dL)", "pcv": "Packed cell volume (%)",
-    "wbcc": "White blood cell count (cells/cumm)",
-    "rbcc": "Red blood cell count (millions/cmm)",
-    "htn": "Hypertension", "dm": "Diabetes mellitus",
-    "cad": "Coronary artery disease", "appet": "Appetite",
-    "pe": "Pedal edema", "ane": "Anemia", "class": "Diagnosis",
-}
-```
 
 ### Exploratory data analysis and feature selection
 
 Many features had missing values (Figure 1). We excluded any feature missing in more than 10% of training patients. This removed 11 of the 24 features.
 
-```{python}
-pct_missing = train_df.drop(columns="class").isna().mean()
-keep = pct_missing[pct_missing <= 0.1].index.tolist()
-
-missing_df = (
-    pct_missing.mul(100).rename("pct_missing")
-    .rename_axis("feature").reset_index()
-    .assign(feature=lambda d: d["feature"].map(labels))
-)
-bars = alt.Chart(missing_df).mark_bar().encode(
-    x=alt.X("pct_missing:Q", title="Missing values (% of training patients)"),
-    y=alt.Y("feature:N", sort="-x", title=None),
-    color=alt.condition(
-        alt.datum.pct_missing > 10, alt.value("#d62728"), alt.value("#4c78a8")
-    ),
-)
-cutoff = alt.Chart(pd.DataFrame({"x": [10]})).mark_rule(strokeDash=[4, 4]).encode(x="x:Q")
-(bars + cutoff).properties(width=450, height=380)
-```
-
-**Figure 1.** Percentage of missing values for each feature in the training set. Features past the dashed line (over 10% missing, in red) were dropped.
+![Percentage of missing values for each feature in the training set. Features past the dashed line (over 10% missing, in red) were dropped.](../results/missing_values.png)
 
 Next, we ranked the remaining features by how strongly they relate to CKD. We calculated the Pearson correlation 
 between each feature and the diagnosis using every training patient with a value for that feature (Table 1). 
