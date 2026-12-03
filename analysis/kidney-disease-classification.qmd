@@ -66,7 +66,7 @@ below uses the training set only; the test set is set aside for the final evalua
 
 Many features had missing values (Figure 1). We excluded any feature missing in more than 10% of training patients. This removed 11 of the 24 features.
 
-![Percentage of missing values for each feature in the training set. Features past the dashed line (over 10% missing, in red) were dropped.](../results/missing_values.png)
+![Figure 1: Percentage of missing values for each feature in the training set. Features past the dashed line (over 10% missing, in red) were dropped.](../results/figures/missing_values.png)
 
 Next, we ranked the remaining features by how strongly they relate to CKD. We calculated the Pearson correlation 
 between each feature and the diagnosis using every training patient with a value for that feature (Table 1). 
@@ -96,18 +96,7 @@ We examined the correlations between features to avoid selecting features that c
 Working down the ranking in Table 1, we added a feature only if it did not correlate with any already selected feature more strongly than 0.7 (in absolute value).
 None of the top-ranked features exceeded this threshold. The four selected features are therefore hypertension, diabetes mellitus, random blood glucose and appetite.
 
-```{python}
-corr = (
-    X_train.assign(ckd=y_train).corr()
-    .rename(index=labels | {"ckd": "CKD diagnosis"},
-            columns=labels | {"ckd": "CKD diagnosis"})
-)
-plt.figure(figsize=(10, 8))
-sns.heatmap(corr, annot=True, fmt=".2f", cmap="coolwarm", vmin=-1, vmax=1,
-            annot_kws={"size": 7})
-plt.tight_layout()
-plt.show()
-```
+
 
 **Figure 2.** Pearson correlations between the 13 kept features and CKD diagnosis in the training set. 
 Red indicates a positive correlation and blue a negative one.
