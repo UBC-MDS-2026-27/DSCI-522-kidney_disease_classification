@@ -16,6 +16,11 @@ format:
 jupyter: python3
 ---
 
+```{python}
+#| warning: false
+import pandas as pd
+```
+
 ## Summary
 
 In this project we build a classification model using a logistic regression algorithm which uses patient tests and information to predict whether a patient has chronic kidney disease. In practice, if a patient is determined to likely have chronic kidney disease based on the model, a clinician can evaluate them and do further testing. On a held-out test set, our final classifier had a recall of 0.92 and an F2 score (beta = 2) of 0.88. Of the 63 patients in the test set with chronic kidney disease, the model predicted 58 of them correctly (true positives) and 5 incorrectly (false negatives), giving a recall of 0.92. The decision threshold of the model was tuned explicitly to minimize false negative predictions because they are most harmful in this context where patients with chronic kidney disease who are classified incorrectly could result in delayed treatment and avoidable adverse health outcomes. It is important to note that of the 37 healthy patients in the test set, 21 of them were flagged as having chronic kidney disease. This high false positive rate would likely not be acceptable in a clinical setting due to the incurred costs of having to run extra tests on a large number of patients who are actually healthy. Before deployment in a clinical setting, we therefore recommend improving the model's precision through further research efforts while ensuring the recall remains at a similarly high level.
@@ -41,15 +46,10 @@ The target variable we want to predict is the diagnosis of each patient: either 
 
 ## Methods
 
-```{python}
-#| warning: false
-import pandas as pd
-```
-
 ### Data
 
 We downloaded the data from the UCI Machine Learning Repository (Rubini, Soundarapandian, and Eswaran 2015) 
-using a script (`scripts/download_data.py`) that saves it as-is to `data/raw/`. The report runs this script when it renders, 
+used a script that saves it as-is to `data/raw/`. The report runs this script when it renders, 
 so all results come straight from the original source.
 
 Two text columns contained stray tab characters: one diabetes value was recorded as a tab followed by "no" and two 
@@ -74,20 +74,8 @@ Hypertension (r = 0.60) and diabetes mellitus (r = 0.55) were the strongest, fol
 (r = 0.41), appetite (r = 0.39) and blood urea (r = 0.39).
 
 ```{python}
-to_number = {"yes": 1, "no": 0, "abnormal": 1, "normal": 0,
-             "present": 1, "notpresent": 0, "poor": 1, "good": 0}
-X_train = train_df[keep].replace(to_number).apply(pd.to_numeric)
-y_train = (train_df["class"] == "ckd").astype(int)
-
-strength = X_train.corrwith(y_train).sort_values(key=abs, ascending=False)
-
-(
-    strength.round(2)
-    .rename("Correlation with CKD (r)")
-    .rename(index=labels)
-    .rename_axis("Feature")
-    .to_frame()
-)
+target_correlation = pd.read_csv("../results/tables/feature_target_correlation.csv")
+target_correlation
 ```
 
 **Table 1.** Pearson correlation between each kept feature and CKD diagnosis in the training set, strongest first.
@@ -252,36 +240,8 @@ final_model.fit(X_train, y_train);
 ## Results
 
 ```{python}
-from sklearn.metrics import (
-    accuracy_score, precision_score, recall_score, f1_score, fbeta_score,
-    confusion_matrix, ConfusionMatrixDisplay,
-)
-
-y_pred = final_model.predict(X_test)
-
-acc = accuracy_score(y_test, y_pred)
-prec = precision_score(y_test, y_pred)
-rec = recall_score(y_test, y_pred)
-f1 = f1_score(y_test, y_pred)
-f2 = fbeta_score(y_test, y_pred, beta=2)
-
-# rows = true class, columns = predicted class; CKD (1) first
-cm = confusion_matrix(y_test, y_pred, labels=[1, 0])
-tp, fn, fp, tn = (int(v) for v in cm.ravel())
-n_test = len(y_test)
-n_ckd_test = tp + fn
-n_notckd_test = fp + tn
-
-pd.DataFrame(
-    {
-        "Accuracy": [acc],
-        "Precision": [prec],
-        "Recall": [rec],
-        "F1 score": [f1],
-        "F2 score": [f2],
-    },
-    index=["Test set"],
-).round(2)
+test_scores = pd.read_csv(../results/tables/test_scores.csv)
+test_scores
 ```
 
 **Table 2.** Performance of the final model on the test set, with CKD as the positive class.
