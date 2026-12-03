@@ -17,8 +17,72 @@ from pathlib import Path
 
 import click
 import pandas as pd
+import pandera.pandas as pa
 from sklearn.model_selection import train_test_split
 
+
+# Expected data schema
+schema = pa.DataFrameSchema(
+    {
+        "age": pa.Column(float, pa.Check.between(0, 120), nullable=True),
+        "bp": pa.Column(float, pa.Check.between(0, 200), nullable=True),
+        "sg": pa.Column(float, pa.Check.between(1.005, 1.025), nullable=True),
+        "al": pa.Column(float, pa.Check.between(0, 5), nullable=True),
+        "su": pa.Column(float, pa.Check.between(0, 5), nullable=True),
+        "rbc": pa.Column(str, pa.Check.isin(["normal", "abnormal"]), nullable=True),
+        "pc": pa.Column(str, pa.Check.isin(["normal", "abnormal"]), nullable=True),
+        "pcc": pa.Column(str, pa.Check.isin(["present", "notpresent"]), nullable=True),
+        "ba": pa.Column(str, pa.Check.isin(["present", "notpresent"]), nullable=True),
+        "bgr": pa.Column(float, pa.Check.between(0, 500), nullable=True),
+        "bu": pa.Column(float, pa.Check.between(0, 400), nullable=True),
+        "sc": pa.Column(float, pa.Check.between(0, 80), nullable=True),
+        "sod": pa.Column(float, pa.Check.between(100, 170, raise_warning=True), nullable=True),
+        "pot": pa.Column(float, pa.Check.between(2, 10, raise_warning=True), nullable=True),
+        "hemo": pa.Column(float, pa.Check.between(0, 20), nullable=True),
+        "pcv": pa.Column(float, pa.Check.between(0, 100), nullable=True),
+        "wbcc": pa.Column(float, pa.Check.between(0, 30000), nullable=True),
+        "rbcc": pa.Column(float, pa.Check.between(0, 10), nullable=True),
+        "htn": pa.Column(str, pa.Check.isin(["yes", "no"]), nullable=True),
+        "dm": pa.Column(str, pa.Check.isin(["yes", "no"]), nullable=True),
+        "cad": pa.Column(str, pa.Check.isin(["yes", "no"]), nullable=True),
+        "appet": pa.Column(str, pa.Check.isin(["good", "poor"]), nullable=True),
+        "pe": pa.Column(str, pa.Check.isin(["yes", "no"]), nullable=True),
+        "ane": pa.Column(str, pa.Check.isin(["yes", "no"]), nullable=True),
+        "class": pa.Column(str, pa.Check.isin(["ckd", "notckd"])),
+    },
+    strict=True,
+    checks=[
+        # 3. No empty observations
+        pa.Check(
+            lambda df: ~df.isna().all(axis="columns"),
+            ignore_na=False,
+            error="Empty rows found.",
+        ),
+        # 4. Missingness not beyond expected threshold
+        pa.Check(
+            lambda df: (df.isna().mean() <= 0.4).all(),
+            ignore_na=False,
+            error="Missingness exceeds 40%.",
+        ),
+        # 6. No duplicate observations
+        pa.Check(
+            lambda df: ~df.duplicated(),
+            ignore_na=False,
+            error="Duplicate observations found.",
+        ),
+        # 8. No categorical columns with only one unique value
+        pa.Check(
+            lambda df: (df.select_dtypes(exclude="number").nunique() > 1).all(),
+            error="Categorical columns must contain more than one unique value.",
+        ),
+        # 9. Expected target distribution
+        pa.Check(
+            lambda df: df["class"].eq("ckd").mean() >= 0.5
+            and df["class"].eq("ckd").mean() <= 0.75,
+            error="Share of CKD cases is outside 50% to 75%.",
+        ),
+    ],
+)
 
 @click.command()
 @click.option(
@@ -49,13 +113,32 @@ from sklearn.model_selection import train_test_split
 )
 def main(raw_data, write_to, test_size, seed):
     """Clean the raw data, split it, and save ckd_train.csv and ckd_test.csv."""
-    ckd = pd.read_csv(raw_data)
-
     # ---- Data validation on the raw data goes here (June) ----
+    # 1. Check correct data file format
+    if not raw_data.endswith(".csv"):
+        raise click.ClickException(f"Expected a .csv file, got {raw_data}")
+
+    ckd = pd.read_csv(raw_data)
+    
 
     # remove leading and trailing whitespace from every text column
     text_cols = ckd.select_dtypes(exclude="number").columns
     ckd[text_cols] = ckd[text_cols].apply(lambda s: s.str.strip())
+
+
+    # 2-9. Validate data against the expected schema
+    try:
+        ckd = schema.validate(ckd, lazy=True)
+    except pa.errors.SchemaErrors as err:
+        failures = (
+            err.failure_cases[["column", "check", "failure_case", "index"]]
+            .drop_duplicates(subset=["check", "index"])
+        )
+        click.echo(failures.to_string(index=False))
+        raise click.ClickException(f"{len(failures)} failed checks in {raw_data}")
+
+    click.echo("Data validation checks passed.")
+
 
     # stratified split, so both sets keep the share of CKD patients
     train_df, test_df = train_test_split(
@@ -63,6 +146,31 @@ def main(raw_data, write_to, test_size, seed):
     )
 
     # ---- Correlation checks on train_df only go here (June) ----
+    features = train_df.select_dtypes(include="number")
+    target = train_df["class"].eq("ckd").astype(int)
+    threshold = 0.9
+
+    # 10. Feature-target correlation: stop if too strong
+    with_target = features.corrwith(target).abs()
+    if (with_target > threshold).any():
+        raise click.ClickException(
+            f"Feature-target correlation above {threshold}:\n{with_target[with_target > threshold]}"
+        )
+    click.echo(
+        f"Feature-target: all below {threshold} (highest {with_target.max():.2f})"
+    )
+
+    # 11. Feature-feature correlation: warn if too strong
+    pairs = features.corr().abs().stack()
+    pairs = pairs[pairs.index.get_level_values(0) < pairs.index.get_level_values(1)]
+    strong = pairs[pairs > threshold].round(2)
+
+    if strong.empty:
+        click.echo(f"Feature-feature: all below {threshold}")
+    else:
+        click.echo(f"Warning: {len(strong)} feature pairs above {threshold}:")
+        click.echo(strong.to_string())
+
 
     Path(write_to).mkdir(parents=True, exist_ok=True)
     train_df.to_csv(Path(write_to) / "ckd_train.csv", index=False)
