@@ -254,11 +254,14 @@ def main(
     # ---- final model on the full training set ----
     final_model = FixedThresholdClassifier(lr_pipe, threshold=threshold)
     final_model.fit(X_train, y_train)
-    with open(Path(model_to) / "ckd_final_model.pickle", "wb") as f:
+    model_path = Path(model_to) / "ckd_final_model.pickle"
+    with open(model_path, "wb") as f:
         pickle.dump(final_model, f)
 
     # ---- evaluate on the test set (Table 2, Figure 5) ----
-    y_pred = final_model.predict(X_test)
+    with open(model_path, "rb") as f:
+        loaded_model = pickle.load(f)
+    y_pred = loaded_model.predict(X_test)
     pd.DataFrame(
         {
             "Accuracy": [accuracy_score(y_test, y_pred)],
