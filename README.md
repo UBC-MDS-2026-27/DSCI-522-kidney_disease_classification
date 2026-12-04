@@ -65,7 +65,7 @@ docker compose run --rm analysis-env uv run python scripts/clean_split_data.py -
 Run the exploratory data analysis and generate the figures:
 
 ```bash
-docker compose run --rm analysis-env uv run python scripts/eda.py --train data/processed/ckd_train.csv --plot-to results/figures --table-to results/tables --missing-threshold 0.1 --corr-threshold 0.7 --n-features
+docker compose run --rm analysis-env uv run python scripts/eda.py --train data/processed/ckd_train.csv --plot-to results/figures --table-to results/tables --missing-threshold 0.1 --corr-threshold 0.7 --n-features 4
 ```
 
 Fit the model pipeline on the training data and evaluate it on the test set:
