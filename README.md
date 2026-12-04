@@ -46,21 +46,44 @@ The container lets you log in with this key. If you skip this step, Docker makes
 docker compose pull
 ```
 
-### 3. Run the analysis and render the report
+### 3. Run the analysis
+
+The analysis is split into 4 scripts. They should be run in order because each script reads files written by an. earlier script. Each command is one line so they work on any terminal on Mac, Windows and Linux. The `--rm` flag makes it so the container is removed on its own once the command finished.
+
+Download the raw data from the UCI Machine Learning Repository (internet connection needed):
+
+```bash
+docker compose run --rm analysis-env uv run python scripts/download_data.py --uci-id 336 --write-to data/raw/ckd_raw.csv
+```
+
+Next, clean and validate the data. Then, split it into train and test sets. If the validation checks fail, the script will stop with an error.
+
+```bash
+docker compose run --rm analysis-env uv run python scripts/clean_split_data.py --raw-data data/raw/ckd_raw.csv --write-to data/processed --test-size 0.25 --seed 522
+```
+
+Run the exploratory data analysis and generate the figures:
+
+```bash
+docker compose run --rm analysis-env uv run python scripts/eda.py --train data/processed/ckd_train.csv --plot-to results/figures --table-to results/tables --missing-threshold 0.1 --corr-threshold 0.7 --n-features
+```
+
+Fit the model pipeline on the training data and evaluate it on the test set:
+
+```bash
+docker compose run --rm analysis-env uv run python scripts/fit_evaluate_model.py --train data/processed/ckd_train.csv --test data/processed/ckd_test.csv --features results/tables/selected_features.csv --model-to results/models --plot-to results/figures --table-to results/tables --c 1 --target-recall 0.95 --seed 522
+```
+
+The scripts write files to `data/` and `results/`.
+
+### 4. Render the report
 
 ```bash
 docker compose run --rm analysis-env uv run quarto render analysis/kidney-disease-classification.qmd
 ```
 
-Rendering runs the whole analysis from scratch. It downloads the data from the UCI Machine Learning Repository to `data/raw/`, writes the processed training and test sets to `data/processed/`, and creates the report at `analysis/kidney-disease-classification.html`. Existing files in those locations are overwritten. Because of `--rm`, the container is removed by itself when the render finishes, so there is nothing to stop afterwards.
+The report shows the figures and tables from `results/`. It doesn't compute anything itself. The report is rendered to `analysis/kidney-disease-classification.html` and `analysis/kidney-disease-classification.pdf`
 
-### Optional
-
-The raw data are already included in `data/raw/`. To re-download them without rendering the report:
-
-``` bash
-docker compose run --rm analysis-env uv run python scripts/download_data.py
-```
 
 ## Dependencies
 
