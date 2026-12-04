@@ -20,7 +20,6 @@ import pandas as pd
 import pandera.pandas as pa
 from sklearn.model_selection import train_test_split
 
-
 # Expected data schema
 schema = pa.DataFrameSchema(
     {
@@ -36,8 +35,12 @@ schema = pa.DataFrameSchema(
         "bgr": pa.Column(float, pa.Check.between(0, 500), nullable=True),
         "bu": pa.Column(float, pa.Check.between(0, 400), nullable=True),
         "sc": pa.Column(float, pa.Check.between(0, 80), nullable=True),
-        "sod": pa.Column(float, pa.Check.between(100, 170, raise_warning=True), nullable=True),
-        "pot": pa.Column(float, pa.Check.between(2, 10, raise_warning=True), nullable=True),
+        "sod": pa.Column(
+            float, pa.Check.between(100, 170, raise_warning=True), nullable=True
+        ),
+        "pot": pa.Column(
+            float, pa.Check.between(2, 10, raise_warning=True), nullable=True
+        ),
         "hemo": pa.Column(float, pa.Check.between(0, 20), nullable=True),
         "pcv": pa.Column(float, pa.Check.between(0, 100), nullable=True),
         "wbcc": pa.Column(float, pa.Check.between(0, 30000), nullable=True),
@@ -84,6 +87,7 @@ schema = pa.DataFrameSchema(
     ],
 )
 
+
 @click.command()
 @click.option(
     "--raw-data",
@@ -119,26 +123,22 @@ def main(raw_data, write_to, test_size, seed):
         raise click.ClickException(f"Expected a .csv file, got {raw_data}")
 
     ckd = pd.read_csv(raw_data)
-    
 
     # remove leading and trailing whitespace from every text column
     text_cols = ckd.select_dtypes(exclude="number").columns
     ckd[text_cols] = ckd[text_cols].apply(lambda s: s.str.strip())
 
-
     # 2-9. Validate data against the expected schema
     try:
         ckd = schema.validate(ckd, lazy=True)
     except pa.errors.SchemaErrors as err:
-        failures = (
-            err.failure_cases[["column", "check", "failure_case", "index"]]
-            .drop_duplicates(subset=["check", "index"])
-        )
+        failures = err.failure_cases[
+            ["column", "check", "failure_case", "index"]
+        ].drop_duplicates(subset=["check", "index"])
         click.echo(failures.to_string(index=False))
         raise click.ClickException(f"{len(failures)} failed checks in {raw_data}")
 
     click.echo("Data validation checks passed.")
-
 
     # stratified split, so both sets keep the share of CKD patients
     train_df, test_df = train_test_split(
@@ -170,7 +170,6 @@ def main(raw_data, write_to, test_size, seed):
     else:
         click.echo(f"Warning: {len(strong)} feature pairs above {threshold}:")
         click.echo(strong.to_string())
-
 
     Path(write_to).mkdir(parents=True, exist_ok=True)
     train_df.to_csv(Path(write_to) / "ckd_train.csv", index=False)
