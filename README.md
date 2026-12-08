@@ -84,6 +84,12 @@ docker compose run --rm analysis-env uv run quarto render analysis/kidney-diseas
 
 The report shows the figures and tables from `results/`. It doesn't compute anything itself. The report is rendered to `analysis/kidney-disease-classification.html` and `analysis/kidney-disease-classification.pdf`
 
+## Run tests
+To run all unit tests inside the Docker container, use:
+
+​```bash
+docker compose run --rm analysis-env uv run python -m pytest
+​```
 
 ## Dependencies
 
