@@ -1,10 +1,18 @@
 ---
 title: "Predicting Chronic Kidney Disease from Routine Clinical Measurements"
 author:
-  - June Lynn
-  - Richard von Celsing
-  - Carmen Zhang
-  - Graham Greene
+  - name: June Lynn
+    affiliations:
+      - name: Master of Data Science, University of British Columbia
+  - name: Richard von Celsing
+    affiliations:
+      - name: Master of Data Science, University of British Columbia
+  - name: Carmen Zhang
+    affiliations:
+      - name: Master of Data Science, University of British Columbia
+  - name: Graham Greene
+    affiliations:
+      - name: Master of Data Science, University of British Columbia
 date: today
 format:
   html:
@@ -105,7 +113,7 @@ target_correlation
 
 We examined the correlations between features to avoid selecting features that carry the same information @fig-correlation. 
 Working down the ranking in @tbl-correlation, we added a feature only if it did not correlate with any already selected feature more strongly than 0.7 (in absolute value).
-None of the top-ranked features exceeded this threshold. The four selected features are therefore hypertension, diabetes mellitus, random blood glucose and appetite.
+None of the top-ranked features exceeded this threshold. The four selected features are therefore hypertension, diabetes mellitus, random blood glucose and appetite. We fixed the number of features at four in advance (the `--n-features` option of `eda.py`), to keep the model simple and easy to interpret given the small training set of 300 patients.
 
 ![Pearson correlations between the `{python} target_correlation.shape[0]` kept features and CKD diagnosis in the training set. Red indicates a positive correlation and blue a negative one.](../results/figures/feature_correlation_heatmap.png){#fig-correlation}
 
@@ -156,7 +164,7 @@ We developed a model that is able to predict chronic kidney disease in patients 
 
 We did not expect to see small C values resulting in a logistic regression classifier that predicted the majority class for all patients. We also did not expect that achieving a high recall would come at such a large cost in precision as the model flagged over half of healthy patients as having chronic kidney disease.
 
-Some limitations of our results include a relatively small sample size (especially in the test set) and only from a single source. More patient data from multiple sources would likely result in a superior model that can generalize better to broader populations. We only used 4 of the available `{python} raw_data.shape[1] - 1` features in our model. There are likely other informative features that could be added to improve the model's predictive ability. The logistic regression model used assumes a linear effect of features on the response. Using a different type of model like k-NN or tree-based models could be beneficial to capture non-linear relationships and interactions that the logistic regression model missed. The C hyperparameter of the logistic regression model was fixed at 1 after the grid search but a better practice would be to jointly optimize C and the decision threshold.
+Some limitations of our results include a relatively small sample size (especially in the test set) and only from a single source. More patient data from multiple sources would likely result in a superior model that can generalize better to broader populations. We only used 4 of the available `{python} raw_data.shape[1] - 1` features in our model. There are likely other informative features that could be added to improve the model's predictive ability. The logistic regression model assumes that each feature has a linear relationship with the log-odds of CKD, holding the other features constant. Using a different type of model like k-NN or tree-based models could be beneficial to capture non-linear relationships and interactions that the logistic regression model missed. The C hyperparameter of the logistic regression model was fixed at 1 after the grid search but a better practice would be to jointly optimize C and the decision threshold.
 
 An additional check that would improve model reliability would be to compare the signs and magnitudes of the model coefficients with clinical expectations for the relationship between those features and chronic kidney disease. In a clinical setting, it could also be beneficial to output the model probabilities to give clinicians an estimate of how confident the model is for each prediction.
 
