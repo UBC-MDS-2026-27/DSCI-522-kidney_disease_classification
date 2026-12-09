@@ -14,26 +14,49 @@ format:
   typst:
     fig-format: png
 jupyter: python3
+execute: 
+  echo: false
+bibliography: ../references.bib
 ---
 
 ```{python}
 #| warning: false
 import pandas as pd
+
+# inline code: test_score
+test_scores = pd.read_csv("../results/tables/test_scores.csv")
+# inline code: 
+raw_data = pd.read_csv("../data/raw/ckd_raw.csv")
+raw_data["class"] = raw_data["class"].str.strip()
+train_data = pd.read_csv("../data/processed/ckd_train.csv")
+test_data = pd.read_csv("../data/processed/ckd_test.csv")
+
+# Load confusion matrix counts for inline code
+confusion_counts = pd.read_csv("../results/tables/confusion_matrix_counts.csv")
+
+# Load feature correlations for inline code
+target_correlation = pd.read_csv("../results/tables/feature_target_correlation.csv")
+
+# Load model tuning results for inline code
+small_c_check = pd.read_csv("../results/tables/small_c_check.csv")
+
+# Load decision threshold results for inline code
+decision_threshold = pd.read_csv("../results/tables/decision_threshold.csv")
 ```
 
 ## Summary
 
-In this project we build a classification model using a logistic regression algorithm which uses patient tests and information to predict whether a patient has chronic kidney disease. In practice, if a patient is determined to likely have chronic kidney disease based on the model, a clinician can evaluate them and do further testing. On a held-out test set, our final classifier had a recall of 0.92 and an F2 score (beta = 2) of 0.88. Of the 63 patients in the test set with chronic kidney disease, the model predicted 58 of them correctly (true positives) and 5 incorrectly (false negatives), giving a recall of 0.92. The decision threshold of the model was tuned explicitly to minimize false negative predictions because they are most harmful in this context where patients with chronic kidney disease who are classified incorrectly could result in delayed treatment and avoidable adverse health outcomes. It is important to note that of the 37 healthy patients in the test set, 21 of them were flagged as having chronic kidney disease. This high false positive rate would likely not be acceptable in a clinical setting due to the incurred costs of having to run extra tests on a large number of patients who are actually healthy. Before deployment in a clinical setting, we therefore recommend improving the model's precision through further research efforts while ensuring the recall remains at a similarly high level.
+In this project we build a classification model using a logistic regression algorithm which uses patient tests and information to predict whether a patient has chronic kidney disease. In practice, if a patient is determined to likely have chronic kidney disease based on the model, a clinician can evaluate them and do further testing. On a held-out test set, our final classifier had a recall of `{python} round(float(test_scores["Recall"][0]), 2)` and an F2 score (beta = 2) of `{python} round(float(test_scores["F2 score"][0]), 2)`. Of the 	`{python} int(confusion_counts["tp"][0] + confusion_counts["fn"][0])` patients in the test set with chronic kidney disease, the model predicted `{python} int(confusion_counts["tp"][0])` of them correctly (true positives) and 	`{python} int(confusion_counts["fn"][0])` incorrectly (false negatives), giving a recall of `{python} round(float(test_scores["Recall"][0]), 2)`. The decision threshold of the model was tuned explicitly to minimize false negative predictions because they are most harmful in this context where patients with chronic kidney disease who are classified incorrectly could result in delayed treatment and avoidable adverse health outcomes. It is important to note that of the `{python} int(confusion_counts["fp"][0] + confusion_counts["tn"][0])` healthy patients in the test set, 	`{python} int(confusion_counts["fp"][0])` of them were flagged as having chronic kidney disease. This high false positive rate would likely not be acceptable in a clinical setting due to the incurred costs of having to run extra tests on a large number of patients who are actually healthy. Before deployment in a clinical setting, we therefore recommend improving the model's precision through further research efforts while ensuring the recall remains at a similarly high level.
 
 ## Introduction
 
-Chronic kidney disease (CKD) is a long-term condition in which the kidneys gradually lose their ability to filter waste and excess fluid from the blood. It is usually diagnosed with laboratory tests, most often by estimating how well the kidneys filter blood from the level of serum creatinine, a waste product that builds up when the kidneys are not working well (Kovesdy 2022). CKD is common worldwide. In 2017, there were an estimated 697.5 million cases of CKD, a global prevalence of 9.1%, and CKD caused 1.2 million deaths (GBD Chronic Kidney Disease Collaboration 2020). Between 1990 and 2017, the global all-age death rate from CKD increased by 41.5% (GBD Chronic Kidney Disease Collaboration 2020). The disease is more common in people with diabetes and high blood pressure, and it places an especially large burden on low- and middle-income countries, which are the least equipped to deal with its consequences (Kovesdy 2022).
+Chronic kidney disease (CKD) is a long-term condition in which the kidneys gradually lose their ability to filter waste and excess fluid from the blood. It is usually diagnosed with laboratory tests, most often by estimating how well the kidneys filter blood from the level of serum creatinine, a waste product that builds up when the kidneys are not working well [@kovesdy2022]. CKD is common worldwide. In 2017, there were an estimated 697.5 million cases of CKD, a global prevalence of 9.1%, and CKD caused 1.2 million deaths [@gbd2020]. Between 1990 and 2017, the global all-age death rate from CKD increased by 41.5% [@gbd2020]. The disease is more common in people with diabetes and high blood pressure, and it places an especially large burden on low- and middle-income countries, which are the least equipped to deal with its consequences [@kovesdy2022].
 
-Detecting CKD early is important but difficult. CKD usually has no obvious symptoms in its early stages, so it may not be detected until the kidneys have already lost a substantial part of their function (Qin et al. 2020). Early detection allows patients to receive treatment that can slow the progression of the disease (Qin et al. 2020), which may help them avoid or delay kidney failure, when dialysis or a kidney transplant becomes necessary. Many of the measurements that are relevant to kidney health, such as blood pressure and common blood and urine tests, are inexpensive and are already collected during routine care. If a machine learning model can use these measurements to accurately identify patients who are likely to have CKD, it could help clinicians decide which patients need further testing. This could be especially useful in settings where access to kidney specialists is limited.
+Detecting CKD early is important but difficult. CKD usually has no obvious symptoms in its early stages, so it may not be detected until the kidneys have already lost a substantial part of their function [@qin2020]. Early detection allows patients to receive treatment that can slow the progression of the disease [@qin2020], which may help them avoid or delay kidney failure, when dialysis or a kidney transplant becomes necessary. Many of the measurements that are relevant to kidney health, such as blood pressure and common blood and urine tests, are inexpensive and are already collected during routine care. If a machine learning model can use these measurements to accurately identify patients who are likely to have CKD, it could help clinicians decide which patients need further testing. This could be especially useful in settings where access to kidney specialists is limited.
 
 In this project, we ask the following question: **Can we predict whether a patient has chronic kidney disease using their age, blood pressure, blood and urine test results, and medical history?** Once the data is explored, a smaller subset of these features is used for prediction.
 
-To answer this question, we use the Chronic Kidney Disease data set from the UCI Machine Learning Repository (Rubini, Soundarapandian, and Eswaran 2015). The data were collected from patients at a hospital in Tamil Nadu, India, over a period of nearly two months. Each row in the data set represents one patient, and there are 400 patients in total. Each patient is described by 24 features, which fall into four groups:
+To answer this question, we use the Chronic Kidney Disease data set from the UCI Machine Learning Repository [@rubini2015]. The data were collected from patients at a hospital in Tamil Nadu, India, over a period of nearly two months. Each row in the data set represents one patient, and there are `{python} raw_data.shape[0]` patients in total. Each patient is described by `{python} raw_data.shape[1] - 1` features, which fall into four groups: 
 
 - **Demographics and vital signs:** age and blood pressure.
 - **Urine tests:** specific gravity, albumin, sugar, red blood cells, pus cells, pus cell clumps, and bacteria.
@@ -42,13 +65,13 @@ To answer this question, we use the Chronic Kidney Disease data set from the UCI
 
 Of these features, 11 are numeric and 13 are categorical. Many values are missing; for example, some patients do not have results for every blood test. The data set is shared under a Creative Commons Attribution 4.0 International (CC BY 4.0) license.
 
-The target variable we want to predict is the diagnosis of each patient: either CKD or not CKD. The data set contains 250 patients with CKD and 150 patients without CKD. We treat CKD as the positive class, because correctly identifying patients who have the disease is the main goal of a screening tool. Since every patient has a recorded diagnosis along with clinical measurements, this data set allows us to train and evaluate a classification model that answers our question.
+The target variable we want to predict is the diagnosis of each patient: either CKD or not CKD. The data set contains `{python} int((raw_data["class"] == "ckd").sum())` patients with CKD and 	`{python} int((raw_data["class"] == "notckd").sum())` patients without CKD. We treat CKD as the positive class, because correctly identifying patients who have the disease is the main goal of a screening tool. Since every patient has a recorded diagnosis along with clinical measurements, this data set allows us to train and evaluate a classification model that answers our question.
 
 ## Methods
 
 ### Data
 
-We downloaded the data from the UCI Machine Learning Repository (Rubini, Soundarapandian, and Eswaran 2015) 
+We downloaded the data from the UCI Machine Learning Repository [@rubini2015] 
 using a script that saves it as-is to `data/raw/`, so all results come straight from the original source.
 
 Two text columns contained stray tab characters: one diabetes value was recorded as a tab followed by "no" and two 
@@ -56,34 +79,35 @@ diagnoses were recorded as "ckd" followed by a tab. We removed leading and trail
 
 ### Train/test split
 
-We split the data into a training set (75%, 300 patients) and a test set (25%, 100 patients). The split was stratified by 
-diagnosis so both sets keep the original proportion of patients with CKD (62.5%). All exploratory analysis and feature selection 
+We split the data into a training set (75%, `{python} train_data.shape[0]` patients) and a test set (25%, `{python} test_data.shape[0]` patients).
+The split was stratified by diagnosis so both sets keep the original proportion of patients with CKD (`{python} round(float((raw_data["class"] == "ckd").mean() * 100), 1)`%). All exploratory analysis and feature selection 
 below uses the training set only; the test set is set aside for the final evaluation of the model.
 
 
 ### Exploratory data analysis and feature selection
 
-Many features had missing values (Figure 1). We excluded any feature missing in more than 10% of training patients. This removed 11 of the 24 features.
+Many features had missing values @fig-missing_values. We excluded any feature missing in more than 10% of training patients. 
+This removed `{python} raw_data.shape[1] - 1 - target_correlation.shape[0]` of the `{python} raw_data.shape[1] - 1` features.
 
-![**Figure 1.** Percentage of missing values for each feature in the training set. Features past the dashed line (over 10% missing, in red) were dropped.](../results/figures/missing_values.png)
+![Percentage of missing values for each feature in the training set. Features past the dashed line (over 10% missing, in red) were dropped.](../results/figures/missing_values.png){#fig-missing_values}
 
 Next, we ranked the remaining features by how strongly they relate to CKD. We calculated the Pearson correlation 
-between each feature and the diagnosis using every training patient with a value for that feature (Table 1). 
-Hypertension (r = 0.60) and diabetes mellitus (r = 0.55) were the strongest, followed by random blood glucose 
-(r = 0.41), appetite (r = 0.39) and blood urea (r = 0.39).
+between each feature and the diagnosis using every training patient with a value for that feature @tbl-correlation. 
+Hypertension (r = `{python} format(float(target_correlation["Correlation with CKD (r)"][0]), ".2f")`) and diabetes mellitus (r = `{python} format(float(target_correlation["Correlation with CKD (r)"][1]), ".2f")`) were the strongest, followed by random blood glucose (r = `{python} format(float(target_correlation["Correlation with CKD (r)"][2]), ".2f")`), appetite (r = `{python} format(float(target_correlation["Correlation with CKD (r)"][3]), ".2f")`) and blood urea (r = `{python} format(float(target_correlation["Correlation with CKD (r)"][4]), ".2f")`).
 
 ```{python}
+#| label: tbl-correlation
+#| tbl-cap: "Pearson correlation between each kept feature and CKD diagnosis in the training set, strongest first."
+
 target_correlation = pd.read_csv("../results/tables/feature_target_correlation.csv")
 target_correlation
 ```
 
-**Table 1.** Pearson correlation between each kept feature and CKD diagnosis in the training set, strongest first.
-
-We examined the correlations between features to avoid selecting features that carry the same information (Figure 2). 
-Working down the ranking in Table 1, we added a feature only if it did not correlate with any already selected feature more strongly than 0.7 (in absolute value).
+We examined the correlations between features to avoid selecting features that carry the same information @fig-correlation. 
+Working down the ranking in @tbl-correlation, we added a feature only if it did not correlate with any already selected feature more strongly than 0.7 (in absolute value).
 None of the top-ranked features exceeded this threshold. The four selected features are therefore hypertension, diabetes mellitus, random blood glucose and appetite.
 
-![**Figure 2.** Pearson correlations between the 13 kept features and CKD diagnosis in the training set. Red indicates a positive correlation and blue a negative one.](../results/figures/feature_correlation_heatmap.png)
+![Pearson correlations between the `{python} target_correlation.shape[0]` kept features and CKD diagnosis in the training set. Red indicates a positive correlation and blue a negative one.](../results/figures/feature_correlation_heatmap.png){#fig-correlation}
 
 The cleaned training and test sets were saved to `data/processed/`, and the four selected features were saved to `results/tables/selected_features.csv` for model fitting.
 
@@ -94,37 +118,36 @@ We coded the diagnosis as 1 for CKD and 0 for not CKD. The three features with t
 encoded into a single binary column each. The one numeric feature, random blood glucose, was imputed with its median 
 and then standardized. All imputation and scaling steps are part of the model pipeline, so they are learned from the training data only.
 
-
 ### Model and hyperparameter tuning
 
 We used a logistic regression classifier, which predicts the probability that a patient has CKD. To choose the regularization strength C, we ran 5-fold cross-validation on the training set over 17 values of C between 0.0001 and 10,000. We used the F2 score as the metric. The F2 score combines precision and recall but weights recall more heavily, because missing a patient with CKD is more harmful than a false alarm.
 
-![**Figure 3.** Mean F2 score on the training folds and validation folds of 5-fold cross-validation, for each value of the regularization strength C.](../results/figures/cv_f2_scores.png)
+![Mean F2 score on the training folds and validation folds of 5-fold cross-validation, for each value of the regularization strength C.](../results/figures/cv_f2_scores.png){#fig-f2_scores}
 
-The highest cross-validation F2 score was reached at a very small value of C, as shown in Figure 3. However, such a small C restricts the model so strongly that it cannot use any of the features. It then relies only on its intercept and predicts the majority class, CKD, for almost every patient. With C = 0.01, for example, the model predicted CKD for 299 of the 300 training patients. To avoid this problem, we set C to 1 instead.
+The highest cross-validation F2 score was reached at a very small value of C, as shown in @fig-f2_scores. However, such a small C restricts the model so strongly that it cannot use any of the features. It then relies only on its intercept and predicts the majority class, CKD, for almost every patient. With C = `{python} float(small_c_check["C"][0])`, for example, the model predicted CKD for `{python} int(small_c_check["n_predicted_ckd"][0])` of the `{python} int(small_c_check["n_train"][0])` training patients. To avoid this problem, we set C to 1 instead.
 
 ### Decision threshold
 
-By default, logistic regression predicts CKD when the predicted probability is at least 0.5. Because false negatives are costly, we lowered this decision threshold. Using 5-fold cross-validation on the training set, we obtained an out-of-fold predicted probability of CKD for every training patient. We then chose the highest threshold that still achieved a recall of at least 0.95. This threshold was 0.29, with a cross-validation recall of 0.95 and precision of 0.76 (Figure 4).
+By default, logistic regression predicts CKD when the predicted probability is at least 0.5. Because false negatives are costly, we lowered this decision threshold. Using 5-fold cross-validation on the training set, we obtained an out-of-fold predicted probability of CKD for every training patient. We then chose the highest threshold that still achieved a recall of at least 0.95. This threshold was `{python} round(float(decision_threshold["threshold"][0]), 2)`, with a cross-validation recall of `{python} round(float(decision_threshold["cv_recall"][0]), 2)` and precision of `{python} round(float(decision_threshold["cv_precision"][0]), 2)` @fig-precision_recall.
 
-![**Figure 4.** Precision-recall curve from out-of-fold predictions on the training set. The red point marks the chosen decision threshold, and the dashed grey line shows the proportion of training patients with CKD.](../results/figures/precision_recall_curve.png)
+![Precision-recall curve from out-of-fold predictions on the training set. The red point marks the chosen decision threshold, and the dashed grey line shows the proportion of training patients with CKD.](../results/figures/precision_recall_curve.png){#fig-precision_recall}
 
-
-Finally, we fit the logistic regression model with C = 1 on the full training set, using the chosen decision threshold of 0.29.
-
+Finally, we fit the logistic regression model with C = 1 on the full training set, using the chosen decision threshold of `{python} round(float(decision_threshold["threshold"][0]), 2)`.
 
 ## Results
 
 ```{python}
-test_scores = pd.read_csv("../results/tables/test_scores.csv")
+#| label: tbl-test_scores
+#| tbl-cap: "Performance of the final model on the test set, with CKD as the positive class."
+
+# Moved to the initial code chunk to support inline code throughout the report.
+# test_scores = pd.read_csv("../results/tables/test_scores.csv")
 test_scores
 ```
 
-**Table 2.** Performance of the final model on the test set, with CKD as the positive class.
+![Confusion matrix of the final model's predictions on the test set. Rows show the true diagnosis and columns show the diagnosis predicted by the model.](../results/figures/confusion_matrix.png){#fig-confusion_matrix}
 
-![**Figure 5.** Confusion matrix of the final model's predictions on the test set. Rows show the true diagnosis and columns show the diagnosis predicted by the model.](../results/figures/confusion_matrix.png)
-
-We evaluated the final model on the 100 patients in the test set, which were not used at any point during feature selection or model training. The model achieved a recall of 0.92, a precision of 0.73, an F1 score of 0.82, an F2 score of 0.88, and an overall accuracy of 0.74 (Table 2). Of the 63 test patients with CKD, the model correctly identified 58 and missed 5 (Figure 5). These false negatives are the most harmful type of error in our context, because these patients could miss the follow-up testing and treatment they need. The model was much less accurate for patients without CKD: it predicted CKD for 21 of the 37 patients without the disease (false positives), and correctly classified only 16 of them. This trade-off is expected, because we chose a low decision threshold to catch as many CKD patients as possible.
+We evaluated the final model on the 	`{python} test_data.shape[0]` patients in the test set, which were not used at any point during feature selection or model training. The model achieved a recall of `{python} round(float(test_scores["Recall"][0]), 2)`, a precision of `{python} round(float(test_scores["Precision"][0]), 2)`, an F1 score of `{python} round(float(test_scores["F1 score"][0]), 2)`, an F2 score of `{python} round(float(test_scores["F2 score"][0]), 2)`, and an overall accuracy of `{python} round(float(test_scores["Accuracy"][0]), 2)` (@tbl-test_scores). Of the `{python} int(confusion_counts["tp"][0] + confusion_counts["fn"][0])` test patients with CKD, the model correctly identified `{python} int(confusion_counts["tp"][0])` and missed `{python} int(confusion_counts["fn"][0])` (@fig-confusion_matrix). These false negatives are the most harmful type of error in our context, because these patients could miss the follow-up testing and treatment they need. The model was much less accurate for patients without CKD: it predicted CKD for `{python} int(confusion_counts["fp"][0])` of the `{python} int(confusion_counts["fp"][0] + confusion_counts["tn"][0])` patients without the disease (false positives), and correctly classified only `{python} int(confusion_counts["tn"][0])` of them. This trade-off is expected, because we chose a low decision threshold to catch as many CKD patients as possible.
 
 
 ## Discussion
@@ -133,16 +156,12 @@ We developed a model that is able to predict chronic kidney disease in patients 
 
 We did not expect to see small C values resulting in a logistic regression classifier that predicted the majority class for all patients. We also did not expect that achieving a high recall would come at such a large cost in precision as the model flagged over half of healthy patients as having chronic kidney disease.
 
-Some limitations of our results include a relatively small sample size (especially in the test set) and only from a single source. More patient data from multiple sources would likely result in a superior model that can generalize better to broader populations. We only used 4 of the available 24 features in our model. There are likely other informative features that could be added to improve the model's predictive ability. The logistic regression model used assumes a linear effect of features on the response. Using a different type of model like k-NN or tree-based models could be beneficial to capture non-linear relationships and interactions that the logistic regression model missed. The C hyperparameter of the logistic regression model was fixed at 1 after the grid search but a better practice would be to jointly optimize C and the decision threshold.
+Some limitations of our results include a relatively small sample size (especially in the test set) and only from a single source. More patient data from multiple sources would likely result in a superior model that can generalize better to broader populations. We only used 4 of the available `{python} raw_data.shape[1] - 1` features in our model. There are likely other informative features that could be added to improve the model's predictive ability. The logistic regression model used assumes a linear effect of features on the response. Using a different type of model like k-NN or tree-based models could be beneficial to capture non-linear relationships and interactions that the logistic regression model missed. The C hyperparameter of the logistic regression model was fixed at 1 after the grid search but a better practice would be to jointly optimize C and the decision threshold.
 
 An additional check that would improve model reliability would be to compare the signs and magnitudes of the model coefficients with clinical expectations for the relationship between those features and chronic kidney disease. In a clinical setting, it could also be beneficial to output the model probabilities to give clinicians an estimate of how confident the model is for each prediction.
 
 ## References
 
-GBD Chronic Kidney Disease Collaboration. 2020. "Global, Regional, and National Burden of Chronic Kidney Disease, 1990–2017: A Systematic Analysis for the Global Burden of Disease Study 2017." *The Lancet* 395 (10225): 709–733. https://doi.org/10.1016/S0140-6736(20)30045-3.
+::: {#refs}
+::: 
 
-Kovesdy, Csaba P. 2022. "Epidemiology of Chronic Kidney Disease: An Update 2022." *Kidney International Supplements* 12 (1): 7–11. https://doi.org/10.1016/j.kisu.2021.11.003.
-
-Qin, Jiongming, Lin Chen, Yuhua Liu, Chuanjun Liu, Changhao Feng, and Bin Chen. 2020. "A Machine Learning Methodology for Diagnosing Chronic Kidney Disease." *IEEE Access* 8: 20991–21002. https://doi.org/10.1109/ACCESS.2019.2963053.
-
-Rubini, L., P. Soundarapandian, and P. Eswaran. 2015. "Chronic Kidney Disease." UCI Machine Learning Repository. https://doi.org/10.24432/C5G020.
