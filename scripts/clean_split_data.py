@@ -13,12 +13,17 @@ Usage (from the repo root):
         --seed 522
 """
 
+import os
+import sys
 from pathlib import Path
 
 import click
 import pandas as pd
 import pandera.pandas as pa
 from sklearn.model_selection import train_test_split
+
+sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+from src.strip_whitespace import strip_whitespace
 
 # Expected data schema
 schema = pa.DataFrameSchema(
@@ -125,8 +130,7 @@ def main(raw_data, write_to, test_size, seed):
     ckd = pd.read_csv(raw_data)
 
     # remove leading and trailing whitespace from every text column
-    text_cols = ckd.select_dtypes(exclude="number").columns
-    ckd[text_cols] = ckd[text_cols].apply(lambda s: s.str.strip())
+    ckd = strip_whitespace(ckd)
 
     # 2-9. Validate data against the expected schema
     try:
