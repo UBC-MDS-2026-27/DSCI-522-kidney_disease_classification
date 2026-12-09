@@ -20,6 +20,8 @@ We run the analysis in a Docker container so that everyone uses the same softwar
 
 To change the project (work in the container, add a package, or republish the report), see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+The `notebooks/` folder contains our earlier exploratory work from Milestone 1. The scripts in `scripts/` are the analysis of record; the notebooks are kept for reference only and are not part of the pipeline.
+
 ### Setup
 If it's the first time running the project, install and launch [Docker](https://www.docker.com/get-started/), then clone this repository and move into it:
 
