@@ -23,6 +23,8 @@ Usage (from the repo root):
         --n-features 4
 """
 
+import os
+import sys
 from pathlib import Path
 
 import altair as alt
@@ -33,6 +35,9 @@ matplotlib.use("Agg")  # save figures to files, no window
 import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
+
+sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+from src.select_features import select_features
 
 # readable names for the plots and tables
 LABELS = {
@@ -195,14 +200,9 @@ def main(train, plot_to, table_to, missing_threshold, corr_threshold, n_features
 
     # feature selection: strongest first, skipping features that are
     # strongly correlated with one already selected
-    selected = []
-    for feature in strength.index:
-        if all(
-            abs(X_train[feature].corr(X_train[c])) < corr_threshold for c in selected
-        ):
-            selected.append(feature)
-        if len(selected) == n_features:
-            break
+    selected = select_features(
+        X_train, strength.index.tolist(), corr_threshold, n_features
+    )
 
     pd.DataFrame({"feature": selected}).to_csv(
         Path(table_to) / "selected_features.csv", index=False
