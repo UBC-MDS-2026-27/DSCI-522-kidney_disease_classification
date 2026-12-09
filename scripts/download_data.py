@@ -8,11 +8,17 @@ Usage (from the repo root):
         --write-to data/raw/ckd_raw.csv
 """
 
+import os
+import sys
 from pathlib import Path
 
 import click
-import pandas as pd
 from ucimlrepo import fetch_ucirepo
+
+sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+from src.combine_features_target import combine_features_target
+
+# import pandas as pd      ## pandas has been added inside the reusable function
 
 
 @click.command()
@@ -33,7 +39,10 @@ from ucimlrepo import fetch_ucirepo
 def main(uci_id, write_to):
     """Download a UCI data set and save its features and target as one CSV."""
     dataset = fetch_ucirepo(id=uci_id)
-    raw = pd.concat([dataset.data.features, dataset.data.targets], axis=1)
+    #    raw = pd.concat([dataset.data.features, dataset.data.targets], axis=1) # original code
+    raw = combine_features_target(
+        dataset.data.features, dataset.data.targets
+    )  # updated code to work with reusable & test function
 
     Path(write_to).parent.mkdir(parents=True, exist_ok=True)
     raw.to_csv(write_to, index=False)
