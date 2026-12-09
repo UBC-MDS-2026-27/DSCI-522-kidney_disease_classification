@@ -31,4 +31,10 @@ def strip_whitespace(df):
     >>> strip_whitespace(df)["class"].tolist()
     ['ckd', 'notckd']
     """
-    pass
+    if not isinstance(df, pd.DataFrame):
+        raise TypeError("df must be a pandas DataFrame.")
+
+    result = df.copy()
+    text_cols = result.select_dtypes(include=["object", "string"]).columns
+    result[text_cols] = result[text_cols].apply(lambda col: col.str.strip())
+    return result
