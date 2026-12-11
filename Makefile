@@ -40,6 +40,7 @@ data/processed/ckd_train.csv
 results/models/ckd_final_model.pickle results/figures/cv_f2_scores.png results/figures/confusion_matrix.png \
 results/figures/precision_recall_curve.png results/tables/small_c_check.csv results/tables/confusion_matrix_counts.csv \
 results/tables/decision_threshold.csv results/tables/test_scores.csv : scripts/fit_evaluate_model.py \
+src/build_model_pipeline.py \
 data/processed/ckd_train.csv \
 data/processed/ckd_test.csv \
 results/tables/selected_features.csv

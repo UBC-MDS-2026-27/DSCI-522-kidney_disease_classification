@@ -25,7 +25,8 @@ Usage (from the repo root):
         --target-recall 0.95 \
         --seed 522
 """
-
+import os
+import sys
 import pickle
 from pathlib import Path
 
@@ -60,6 +61,9 @@ from sklearn.model_selection import (
 )
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+from src.build_model_pipeline import build_model_pipeline
 
 
 @click.command()
@@ -146,18 +150,7 @@ def main(
     numeric_features = X_train.select_dtypes(include="number").columns.tolist()
     binary_features = X_train.select_dtypes(exclude="number").columns.tolist()
 
-    binary_transformer = make_pipeline(
-        SimpleImputer(strategy="most_frequent"),
-        OneHotEncoder(drop="if_binary", handle_unknown="ignore", sparse_output=False),
-    )
-    numeric_transformer = make_pipeline(
-        SimpleImputer(strategy="median"), StandardScaler()
-    )
-    preprocessor = make_column_transformer(
-        (binary_transformer, binary_features),
-        (numeric_transformer, numeric_features),
-    )
-    lr_pipe = make_pipeline(preprocessor, LogisticRegression(random_state=seed))
+    lr_pipe = build_model_pipeline(numeric_features, binary_features, LogisticRegression(random_state=seed))
     cv = StratifiedKFold(n_splits=5)
 
     # ---- tune C with cross-validation (Figure 3) ----
