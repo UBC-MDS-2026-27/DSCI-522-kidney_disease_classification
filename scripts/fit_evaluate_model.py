@@ -38,6 +38,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from sklearn.compose import make_column_transformer
+from sklearn.dummy import DummyClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
@@ -259,10 +260,11 @@ def main(
         pickle.dump(final_model, f)
 
     # ---- evaluate on the test set (Table 2, Figure 5) ----
+
     with open(model_path, "rb") as f:
         loaded_model = pickle.load(f)
     y_pred = loaded_model.predict(X_test)
-    pd.DataFrame(
+    test_scores = pd.DataFrame(
         {
             "Accuracy": [accuracy_score(y_test, y_pred)],
             "Precision": [precision_score(y_test, y_pred)],
@@ -270,8 +272,28 @@ def main(
             "F1 score": [f1_score(y_test, y_pred)],
             "F2 score": [fbeta_score(y_test, y_pred, beta=2)],
         },
-        index=pd.Index(["Test set"], name="Data"),
-    ).round(2).to_csv(Path(table_to) / "test_scores.csv")
+        index=pd.Index(["Logistic Regression"], name="Model"),
+    ).round(2)
+
+    # creating DummyClassifier test score
+    dummy = DummyClassifier(strategy="constant", constant=1)
+    dummy.fit(X_train, y_train)
+    dummy_pred = dummy.predict(X_test)
+    pd.concat(
+        [
+            test_scores,
+            pd.DataFrame(
+                {
+                    "Accuracy": [accuracy_score(y_test, dummy_pred)],
+                    "Precision": [precision_score(y_test, dummy_pred)],
+                    "Recall": [recall_score(y_test, dummy_pred)],
+                    "F1 score": [f1_score(y_test, dummy_pred)],
+                    "F2 score": [fbeta_score(y_test, dummy_pred, beta=2)],
+                },
+                index=pd.Index(["Dummy (Always CKD)"], name="Model"),
+            ).round(2),
+        ]
+    ).to_csv(Path(table_to) / "test_scores.csv")
 
     # rows = true class, columns = predicted class; CKD (1) first
     cm = confusion_matrix(y_test, y_pred, labels=[1, 0])
