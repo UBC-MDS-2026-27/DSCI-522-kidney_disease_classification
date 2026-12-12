@@ -17,12 +17,12 @@
 all : publish
 
 # 1. Download the raw data from the UCI Machine learning Repository and save it to data/raw
-data/raw/ckd_raw.csv : scripts/download_data.py
+data/raw/ckd_raw.csv : scripts/download_data.py src/combine_features_target.py
 	uv run python scripts/download_data.py --uci-id 336 --write-to data/raw/ckd_raw.csv
 
 # 2. Clean, validate the raw data and split it into train and test sets
 data/processed/ckd_train.csv data/processed/ckd_test.csv : \
-scripts/clean_split_data.py \
+scripts/clean_split_data.py src/strip_whitespace.py \
 data/raw/ckd_raw.csv
 	uv run python scripts/clean_split_data.py --raw-data data/raw/ckd_raw.csv \
 	--write-to data/processed --test-size 0.25 --seed 522
@@ -30,7 +30,7 @@ data/raw/ckd_raw.csv
 # 3. Run the exploratory data analysis and generate the figures
 results/figures/feature_correlation_heatmap.png results/figures/missing_values.png results/tables/feature_target_correlation.csv \
 results/tables/selected_features.csv : \
-scripts/eda.py \
+scripts/eda.py src/select_features.py \
 data/processed/ckd_train.csv
 	uv run python scripts/eda.py --train data/processed/ckd_train.csv --plot-to results/figures \
 	--table-to results/tables --missing-threshold 0.1 --corr-threshold 0.7 --n-features 4
